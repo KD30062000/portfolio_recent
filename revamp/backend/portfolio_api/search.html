@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio knowledge search</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px/1.55 system-ui, sans-serif;
+      color: #f2efff;
+      background: #0b0c17;
+      --muted: #b9b7d1;
+      --accent: #c6baff;
+      --line: #b8aaff40;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 75% 0%, #29224d, transparent 60%); }
+    main { width: min(730px, calc(100% - 32px)); margin: auto; padding: clamp(2rem, 9vw, 6rem) 0; }
+    header p, #status { color: var(--muted); }
+    h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: -.055em; line-height: 1.05; }
+    form, article { border: 1px solid var(--line); border-radius: 16px; background: #17182b; padding: 1.2rem; }
+    form { margin-top: 1.65rem; }
+    label { display: block; font-weight: 700; margin-bottom: .5rem; }
+    .input-row { display: flex; flex-wrap: wrap; gap: .65rem; }
+    input, button { font: inherit; border-radius: 9px; padding: .6rem .75rem; }
+    input { flex: 1 1 14rem; min-width: 0; background: #0d0e1a; color: inherit; border: 1px solid #777394; }
+    button { cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--accent); }
+    button:hover { border-color: var(--accent); }
+    button[type=submit] { color: #17102b; background: var(--accent); font-weight: 750; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .examples { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .9rem; color: var(--muted); font-size: .9rem; }
+    .examples button { padding: .35rem .65rem; }
+    #results { display: grid; gap: .7rem; }
+    article h2 { margin: 0; font-size: 1.15rem; }
+    article p { margin: .45rem 0 .75rem; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Portfolio knowledge search</h1>
+      <p>Search Koushik’s portfolio evidence or ask for a sourced AI answer.</p>
+    </header>
+    <form id="search">
+      <label for="query">Search portfolio evidence</label>
+      <div class="input-row">
+        <input id="query" name="q" type="search" required maxlength="300" placeholder="Enter a keyword or ask about Karbon">
+        <button type="submit" value="search">Search evidence</button>
+        <button type="submit" value="ask" id="ask-ai">Ask AI</button>
+      </div>
+      <div class="examples">
+        <span>Try</span>
+        <button type="button" data-query="cash-flow caching">Cash-flow caching</button>
+        <button type="button" data-query="Playwright">Playwright</button>
+        <button type="button" data-query="Kubernetes">Kubernetes</button>
+      </div>
+      <div class="examples">
+        <span>Ask AI</span>
+        <button type="button" data-question="How did Koushik improve API performance at Karbon?">API performance</button>
+        <button type="button" data-question="Did Koushik lead a Kubernetes migration?">Kubernetes ownership</button>
+      </div>
+    </form>
+    <p id="status" role="status">Choose an example or enter your own search.</p>
+    <div id="results"></div>
+  </main>
+  <script type="module">
+    const form = document.querySelector('#search');
+    const input = document.querySelector('#query');
+    const status = document.querySelector('#status');
+    const results = document.querySelector('#results');
+    const portfolio = 'https://portfolio-recent.netlify.app/';
+    let activeSearch;
+
+    function renderResult({ title, excerpt, source_path }) {
+      const card = document.createElement('article');
+      const heading = document.createElement('h2');
+      const text = document.createElement('p');
+      const source = document.createElement('a');
+      heading.textContent = title;
+      text.textContent = excerpt;
+      source.href = portfolio + source_path;
+      source.textContent = 'View portfolio source';
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      card.append(heading, text, source);
+      return card;
+    }
+
+    function renderAnswer(answer) {
+      const card = document.createElement('article');
+      const heading = document.createElement('h2');
+      const text = document.createElement('p');
+      heading.textContent = 'AI answer';
+      text.textContent = answer;
+      card.append(heading, text);
+      return card;
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      activeSearch?.abort();
+      results.replaceChildren();
+      const query = input.value.trim();
+      if (!query) {
+        status.textContent = 'Enter a keyword to search.';
+        return;
+      }
+
+      const controller = new AbortController();
+      activeSearch = controller;
+      const asking = event.submitter?.value === 'ask';
+      if (!asking && query.length > 200) {
+        status.textContent = 'Use up to 200 characters for a keyword search.';
+        return;
+      }
+      status.textContent = asking ? 'Looking up evidence for your question…' : 'Searching…';
+      try {
+        const params = new URLSearchParams({ q: query });
+        const response = asking
+          ? await fetch('/api/ask', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ question: query }),
+              signal: controller.signal,
+            })
+          : await fetch('/api/evidence?' + params, { signal: controller.signal });
+        if (!response.ok) throw new Error('Evidence search failed.');
+        const payload = await response.json();
+        if (controller.signal.aborted) return;
+        if (asking) {
+          if (payload.status === 'no_evidence') {
+            status.textContent = 'This question isn’t answered by the available portfolio evidence.';
+            return;
+          }
+          const cards = payload.sources.map(renderResult);
+          if (payload.status === 'answered') {
+            status.textContent = 'Answer and supporting evidence';
+            cards.unshift(renderAnswer(payload.answer));
+          } else {
+            status.textContent = 'AI answer unavailable. Here’s the relevant portfolio evidence.';
+          }
+          results.replaceChildren(...cards);
+          return;
+        }
+        const matches = payload.results;
+        const count = matches.length;
+        status.textContent = count
+          ? `${count} result${count === 1 ? '' : 's'} for “${query}”`
+          : `No documented match for “${query}”. Try a different keyword.`;
+        results.replaceChildren(...matches.map(renderResult));
+      } catch {
+        if (controller.signal.aborted) return;
+        status.textContent = 'The portfolio knowledge service is unavailable. Try again in a moment.';
+      }
+    });
+
+    for (const example of form.querySelectorAll('[data-query]')) {
+      example.addEventListener('click', () => {
+        input.value = example.dataset.query;
+        form.requestSubmit();
+      });
+    }
+
+    const askButton = document.querySelector('#ask-ai');
+    for (const example of form.querySelectorAll('[data-question]')) {
+      example.addEventListener('click', () => {
+        input.value = example.dataset.question;
+        form.requestSubmit(askButton);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "karbon-cash-flow-caching",
+    "title": "Faster cash-flow analytics at Karbon Business",
+    "source_path": "#work",
+    "excerpt": "Koushik contributed caching to the cash-flow analytics API at Karbon Business. Observed response latency dropped from 70–80 ms to 5–7 ms.",
+    "keywords": ["cash-flow", "caching", "API", "latency", "performance", "Python", "Django REST Framework"]
+  },
+  {
+    "id": "karbon-invoice-extraction",
+    "title": "AI-assisted invoice processing at Karbon Business",
+    "source_path": "#work",
+    "excerpt": "Koushik integrated GPT-powered bill and invoice extraction across React and Django services with an event-driven workflow and human review. Structured extraction took about 2–3 minutes. Manual bill creation took 5–10 minutes.",
+    "keywords": ["invoices", "document automation", "OpenAI GPT", "React", "Django", "human validation"]
+  },
+  {
+    "id": "karbon-table-consolidation",
+    "title": "Reusable table architecture at Karbon Business",
+    "source_path": "#work",
+    "excerpt": "Koushik consolidated six legacy table implementations using React, TypeScript, and TanStack Table. Row virtualization and cursor-based pagination supported interfaces with up to 5,000 records.",
+    "keywords": ["frontend architecture", "React", "TypeScript", "tables", "TanStack Table", "virtualization", "pagination"]
+  },
+  {
+    "id": "karbon-roles",
+    "title": "Engineering roles at Karbon Business",
+    "source_path": "#experience",
+    "excerpt": "Koushik worked as a Full-Stack Developer Intern from January to June 2025 and converted to Software Development Engineer I from July 2025 to November 2026. He built and optimized 15+ REST APIs and shipped inventory allocation, reconciliation, and GST/ITC features.",
+    "keywords": ["Karbon", "experience", "internship", "promotion", "full-stack", "REST APIs", "accounting"]
+  },
+  {
+    "id": "karbon-regression-testing",
+    "title": "End-to-end testing at Karbon Business",
+    "source_path": "#experience",
+    "excerpt": "Koushik developed and maintained 150+ Playwright end-to-end tests and automated scheduled regression runs with Docker and Allure reports.",
+    "keywords": ["Playwright", "testing", "regression", "Docker", "Allure"]
+  },
+  {
+    "id": "arodek-document-automation",
+    "title": "Document automation at Arodek Technology",
+    "source_path": "#experience",
+    "excerpt": "As an Associate Consultant at Arodek Technology from April 2022 to July 2023, Koushik built an OCR pipeline that turned invoice PDFs and images into structured JSON using Python and Tesseract. He automated invoice processing and SAP data transfer with Power Automate and validated extraction against 50+ invoices.",
+    "keywords": ["Arodek", "OCR", "Tesseract", "PDF", "recognition", "SAP", "Power Automate"]
+  }
+]

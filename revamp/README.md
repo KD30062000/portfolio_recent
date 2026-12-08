@@ -12,3 +12,56 @@ npm run dev
 Update the copy in `src/main.jsx` and the layout in `src/styles.css`. Replace `public/Koushik_Das_CV.pdf` to update the résumé download.
 
 Run `npm run build` and publish the contents of `dist/` when ready. Run `npm run preview` to check the built site locally.
+
+## Phase 1 — Local portfolio knowledge API
+
+From this directory, with Docker running:
+
+```sh
+docker compose up --build --wait
+docker compose exec api python -m portfolio_api.ingest
+curl -fsS http://127.0.0.1:8000/health
+curl -fsSG http://127.0.0.1:8000/api/evidence --data-urlencode 'q=cash-flow caching'
+```
+
+Open `http://127.0.0.1:8000/` for the visual search page. Click **Cash-flow caching**, **Playwright**, or **Kubernetes** to try the same API without reading JSON.
+
+The search should return `karbon-cash-flow-caching` and its `#work` source link.
+Interactive API docs are at `http://127.0.0.1:8000/docs`. Try `Kubernetes`
+as a second query to check that an undocumented term returns an empty list.
+
+The API currently uses PostgreSQL full-text search. The database initializes
+pgvector for a later semantic search step. No model or API key is required.
+
+To add or edit a public story, update `backend/knowledge/portfolio.json` and run
+the import command again. The JSON is the complete approved snapshot: removing
+an entry from it removes that entry from search on the next successful import.
+The import is transactional and safe to run repeatedly.
+
+To verify storage survives a stop and restart, run `docker compose down` and
+`docker compose up --wait`, then repeat the search without re-importing. The named
+database volume retains the evidence. The API listens only on localhost.
+
+## Phase 2 — Ask Koushik
+
+Open the same local page at `http://127.0.0.1:8000/`. **Search evidence**
+still runs keyword search. **Ask AI** accepts a question and displays an answer
+with its portfolio sources, or relevant excerpts if generation is unavailable.
+
+To enable live generation, copy `.env.example` to `.env` in this directory,
+add a Gemini API key from Google AI Studio, and restart the API:
+
+```sh
+cp -n .env.example .env
+# Edit .env with your free-tier Gemini project key.
+docker compose up --build --wait
+```
+
+Use a model available on your Gemini project's free tier and leave paid billing
+disabled to stay at $0. The default model is `gemini-3.1-flash-lite`. Change
+`AI_MODEL` in `.env` if needed. The key stays in the backend environment.
+With no key, the API still returns evidence for documented questions.
+
+Try **API performance** for sourced evidence and **Kubernetes ownership** for the
+insufficient-evidence response. Phase 2 is local, uses keyword retrieval, and
+handles each question independently.
