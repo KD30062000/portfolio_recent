@@ -65,3 +65,25 @@ With no key, the API still returns evidence for documented questions.
 Try **API performance** for sourced evidence and **Kubernetes ownership** for the
 insufficient-evidence response. Phase 2 is local, uses keyword retrieval, and
 handles each question independently.
+
+## Phase 3 — Test the portfolio widget locally
+
+From this directory, start the Phase 2 API and the React dev server:
+
+```sh
+docker compose up --build --wait
+npm run dev
+```
+
+Open the Vite address and click **Ask Koushik**. With a Gemini key configured,
+ask about Karbon API performance and follow the source link. Ask about a
+Kubernetes migration to check the insufficient-evidence response. To check
+saved FAQs, run `docker compose stop api`, ask a suggested question, then restore
+the API with `docker compose up --wait`.
+
+Vite proxies local requests to the Docker API on port 8000. For a built local
+preview, run `npm run build -- --mode local-preview` and `npm run preview`.
+Regular production builds show saved FAQs unless a public backend is explicitly
+configured via `VITE_ASK_API_URL`. A future public API needs an allowed frontend
+origin and request limits before that setting is enabled. Keep provider keys in
+the backend's environment.

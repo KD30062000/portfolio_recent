@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import AskKoushik from './AskKoushik.jsx';
 
 const resume = import.meta.env.BASE_URL + 'Koushik_Das_CV.pdf';
 const email = 'mailto:koushikdas9831@gmail.com';
@@ -86,7 +87,7 @@ function ProjectVisual({ type }) {
 
 function SelectedWork() {
   return (
-    <section id="work" className="section">
+    <section id="work" className="section" tabIndex={-1}>
       <div className="section-heading">
         <h2>Selected work</h2>
         <p>Accounting software at Karbon Business</p>
@@ -113,7 +114,7 @@ function SelectedWork() {
 
 function Experience() {
   return (
-    <section id="experience" className="section">
+    <section id="experience" className="section" tabIndex={-1}>
       <h2>Experience</h2>
       {experience.map(({ company, location, roles }) => (
         <article className="company" key={company}>
@@ -226,6 +227,7 @@ function App() {
           </div>
         </div>
       </footer>
+      <AskKoushik />
     </>
   );
 }
