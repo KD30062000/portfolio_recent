@@ -16,10 +16,6 @@ class SeedEvidence(Evidence):
     keywords: list[str] = Field(min_length=1, max_length=40)
 
 
-def search_evidence(query: str, limit: int) -> list[Evidence]:
-    return search_alternatives([query], limit)
-
-
 def search_alternatives(terms: list[str], limit: int) -> list[Evidence]:
     with connect() as connection:
         rows = connection.execute("""
@@ -34,5 +30,18 @@ def search_alternatives(terms: list[str], limit: int) -> list[Evidence]:
             ORDER BY max(ts_rank_cd(search_document, query)) DESC, id
             LIMIT %s
         """, (terms, limit)).fetchall()
+
+    return [Evidence.model_validate(row) for row in rows]
+
+
+
+def portfolio_overview(limit: int = 6) -> list[Evidence]:
+    with connect() as connection:
+        rows = connection.execute("""
+            SELECT id, title, source_path, excerpt
+            FROM evidence
+            ORDER BY row_number() OVER (PARTITION BY source_path ORDER BY id), id
+            LIMIT %s
+        """, (limit,)).fetchall()
 
     return [Evidence.model_validate(row) for row in rows]

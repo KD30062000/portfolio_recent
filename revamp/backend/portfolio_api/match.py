@@ -2,8 +2,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .evidence import Evidence, search_alternatives
+from .evidence import Evidence
 from .generation import GenerationError, generate_json
+from .retrieval import retrieve_evidence
 
 EXTRACT_REQUIREMENTS = (
     "Extract up to eight distinct technical or professional requirements from the job "
@@ -122,7 +123,7 @@ def match_job(description: str) -> MatchResult:
     candidates = {}
     for index, item in enumerate(requirements):
         terms = [item.label, *(term.strip() for term in item.search_terms if 0 < len(term.strip()) <= 100)]
-        sources = search_alternatives(list(dict.fromkeys(terms)), 3)
+        sources = retrieve_evidence(item.label, list(dict.fromkeys(terms)), 3)
         if sources:
             candidates[index] = sources
         rows.append(MatchRow(

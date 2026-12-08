@@ -30,8 +30,8 @@ The search should return `karbon-cash-flow-caching` and its `#work` source link.
 Interactive API docs are at `http://127.0.0.1:8000/docs`. Try `Kubernetes`
 as a second query to check that an undocumented term returns an empty list.
 
-The API currently uses PostgreSQL full-text search. The database initializes
-pgvector for a later semantic search step. No model or API key is required.
+The initial search checkpoint can run without a Gemini API key. The current
+ingestion command also prepares the local models described under Hybrid search.
 
 To add or edit a public story, update `backend/knowledge/portfolio.json` and run
 the import command again. The JSON is the complete approved snapshot: removing
@@ -63,8 +63,7 @@ disabled to stay at $0. The default model is `gemini-3.1-flash-lite`. Change
 With no key, the API still returns evidence for documented questions.
 
 Try **API performance** for sourced evidence and **Kubernetes ownership** for the
-insufficient-evidence response. Phase 2 is local, uses keyword retrieval, and
-handles each question independently.
+insufficient-evidence response. Phase 2 is local and handles each question independently.
 
 ## Phase 3 — Test the portfolio widget locally
 
@@ -102,3 +101,35 @@ the description for extraction, then receives extracted requirements and relevan
 portfolio excerpts for the assessment. Use public job descriptions for testing.
 
 If the role comparison service is unavailable, the widget checks recognized skill names against the saved, bundled portfolio evidence. It labels these results **Saved keyword check**. Open **Portfolio evidence** beneath a skill to see the excerpts and source links.
+
+## Hybrid search
+
+From this directory, rebuild the API and reindex the approved snapshot:
+
+```sh
+docker compose up --build --wait
+docker compose exec api python -m portfolio_api.ingest
+docker compose exec api python -m portfolio_api.evaluate_retrieval
+```
+
+The first import downloads two small open models into the Docker model cache.
+Ingestion stores BGE small embeddings in PostgreSQL. Search combines full-text
+matches with pgvector candidates, and a local MiniLM reranker filters the vector
+candidates before they can reach the model. Searches use the cached local models
+and fall back to keywords if either one is unavailable. Gemini is still only
+used for generating answers and job-match assessments.
+
+Open `http://127.0.0.1:8000/` and search for **Have you made a dashboard load
+faster?**. The cash-flow analytics case study should appear. Search for
+**Have you led a Kubernetes migration?** to verify the empty state. The
+relevance cutoffs are calibrated for the current portfolio snapshot. Re-run
+the evaluation when adding substantial new evidence.
+
+### Broad portfolio questions
+
+Ask AI first looks up evidence relevant to the question. Gemini can request one
+broader portfolio overview for questions about overall strengths or ability, and
+then answer with links to the approved evidence. Try **How would you rate
+Koushik as a developer out of 10?** for a qualitative assessment and **Did
+Koushik lead a Kubernetes migration?** for an undocumented claim. A broad
+assessment can take two Gemini requests.

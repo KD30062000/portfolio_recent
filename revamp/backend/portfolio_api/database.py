@@ -3,6 +3,8 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 
+from .embeddings import DIMENSIONS
+
 
 def connect():
     return psycopg.connect(
@@ -31,4 +33,10 @@ def initialize_database():
         connection.execute("""
             CREATE INDEX IF NOT EXISTS evidence_search_document_idx
             ON evidence USING GIN (search_document)
+        """)
+
+        connection.execute(f"""
+            ALTER TABLE evidence
+                ADD COLUMN IF NOT EXISTS embedding vector({DIMENSIONS}),
+                ADD COLUMN IF NOT EXISTS embedding_model TEXT
         """)

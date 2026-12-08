@@ -25,6 +25,12 @@ const questions = [
   },
 ];
 
+const fallbackNotes = {
+  timed_out: 'The AI response timed out.',
+  rate_limited: 'The AI provider is temporarily rate limited.',
+  unverified: 'The AI answer couldn’t be verified against its sources.',
+};
+
 function Reply({ result, onSource }) {
   if (result.status === 'offline') {
     return (
@@ -48,10 +54,14 @@ function Reply({ result, onSource }) {
       {result.status === 'answered' && <p>{result.answer}</p>}
       {result.status === 'evidence_only' && (
         <>
-          <p>AI generation is unavailable. Here’s the relevant portfolio evidence.</p>
-          <ul className="ask-evidence">
-            {result.sources.map(source => <li key={source.id}>{source.excerpt}</li>)}
-          </ul>
+          <p>{fallbackNotes[result.fallback_reason] ?? 'AI generation is unavailable.'}
+            {result.sources.length > 0 && ' Here’s the relevant portfolio evidence.'}
+          </p>
+          {result.sources.length > 0 && (
+            <ul className="ask-evidence">
+              {result.sources.map(source => <li key={source.id}>{source.excerpt}</li>)}
+            </ul>
+          )}
         </>
       )}
       <Sources sources={result.sources} onSource={onSource} />
@@ -245,7 +255,7 @@ export default function AskKoushik() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: text }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(35000),
       });
       if (response.ok) result = await response.json();
     } catch {

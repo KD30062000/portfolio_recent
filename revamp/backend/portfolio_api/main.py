@@ -9,8 +9,9 @@ from pydantic import BaseModel
 
 from .ask import AskRequest, AskResult, answer_question
 from .database import connect, initialize_database
-from .evidence import Evidence, search_evidence
+from .evidence import Evidence
 from .match import MatchRequest, MatchResult, match_job
+from .retrieval import retrieve_evidence
 
 
 @asynccontextmanager
@@ -53,7 +54,7 @@ def evidence(
         raise HTTPException(status_code=422, detail="Enter a search query.")
 
     try:
-        return SearchResult(query=query, results=search_evidence(query, limit))
+        return SearchResult(query=query, results=retrieve_evidence(query, [query], limit))
     except psycopg.OperationalError as error:
         raise HTTPException(status_code=503, detail="Knowledge database unavailable.") from error
 

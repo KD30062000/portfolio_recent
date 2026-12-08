@@ -139,7 +139,12 @@
             status.textContent = 'Answer and supporting evidence';
             cards.unshift(renderAnswer(payload.answer));
           } else {
-            status.textContent = 'AI answer unavailable. Here’s the relevant portfolio evidence.';
+            const notes = {
+              timed_out: 'The AI response timed out.',
+              rate_limited: 'The AI provider is temporarily rate limited.',
+              unverified: 'The AI answer couldn’t be verified against its sources.',
+            };
+            status.textContent = (notes[payload.fallback_reason] ?? 'AI answer unavailable.') + (payload.sources.length ? ' Here’s the relevant portfolio evidence.' : '');
           }
           results.replaceChildren(...cards);
           return;
