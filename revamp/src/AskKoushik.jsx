@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './ask-koushik.css';
+import { compareSavedSkills } from './job-match-fallback.js';
 
 const configuredApi = import.meta.env.VITE_ASK_API_URL?.replace(/\/+$/, '');
-const endpoint = configuredApi
-  ? `${configuredApi}/api/ask`
-  : import.meta.env.DEV || import.meta.env.MODE === 'local-preview'
-    ? '/api/ask'
-    : null;
+const apiBase = configuredApi || (
+  import.meta.env.DEV || import.meta.env.MODE === 'local-preview' ? '' : null
+);
 
 const questions = [
   {
@@ -75,25 +74,148 @@ function Sources({ sources, onSource }) {
   );
 }
 
+const sampleRole = 'We are hiring a full-stack engineer. The role requires React, Django, and Kubernetes experience.';
+
+const matchLabels = {
+  direct_match: 'Direct match',
+  related_experience: 'Related experience',
+  not_documented: 'Not documented',
+  unassessed: 'Assessment unavailable',
+};
+
+function JobMatch({ field, onSource }) {
+  const [description, setDescription] = useState('');
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState(null);
+  const resultArea = useRef(null);
+
+  useEffect(() => {
+    if (result) resultArea.current?.scrollTo({ top: 0 });
+  }, [result]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending || description.trim().length < 12) return;
+
+    setPending(true);
+    setResult(null);
+    try {
+      if (apiBase === null) throw new Error('Job Match backend unavailable');
+      const response = await fetch(`${apiBase}/api/match`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: description.trim() }),
+        signal: AbortSignal.timeout(35000),
+      });
+      if (!response.ok) throw new Error('Job Match request failed');
+      const comparison = await response.json();
+      setResult(comparison.status === 'unavailable' ? compareSavedSkills(description) : comparison);
+    } catch {
+      setResult(compareSavedSkills(description));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const rows = result?.rows ?? [];
+  const matched = rows.filter(row => row.status === 'direct_match');
+  const related = rows.filter(row => row.status === 'related_experience');
+  const missing = rows.filter(row => row.status === 'not_documented');
+
+  return (
+    <div className="match-view">
+      <form className="match-form" onSubmit={submit}>
+        <label htmlFor="match-description">Job description</label>
+        <textarea
+          id="match-description"
+          ref={field}
+          value={description}
+          maxLength={6000}
+          minLength={12}
+          required
+          disabled={pending}
+          onChange={event => setDescription(event.target.value)}
+          placeholder="Paste the role requirements…"
+          rows={4}
+        />
+        <div className="match-actions">
+          <button type="button" className="match-example" disabled={pending} onClick={() => setDescription(sampleRole)}>
+            Use example
+          </button>
+          <button type="submit" disabled={pending || description.trim().length < 12}>Compare role</button>
+        </div>
+      </form>
+      <div className="match-results" ref={resultArea} aria-live="polite" aria-atomic="false">
+        {pending && <p>Extracting requirements and checking portfolio evidence…</p>}
+        {result?.status === 'unavailable' && (
+          <p>AI comparison is unavailable, and no skills from the saved list were detected. Try the example or a role with specific technologies.</p>
+        )}
+        {result?.status === 'no_requirements' && <p>No job requirements were found. Try pasting the role’s skills or responsibilities.</p>}
+        {result?.status === 'partial' && <p>Some requirements could only be checked for matching excerpts.</p>}
+        {result?.status === 'keyword_check' && <p>Saved keyword check · Covers skill names only.</p>}
+        {rows.length > 0 && (
+          <div className="match-overview">
+            <h3>Role comparison</h3>
+            <div className="match-overview-tags">
+              {matched.length > 0 && <span className="match-status direct_match">{matched.length} matched</span>}
+              {related.length > 0 && <span className="match-status related_experience">{related.length} related</span>}
+              {missing.length > 0 && <span className="match-status not_documented">{missing.length} not documented</span>}
+            </div>
+          </div>
+        )}
+        {rows.map(row => (
+          <article key={row.id} className="match-card">
+            <div className="match-card-heading">
+              <h3>{row.requirement}</h3>
+              <span className={`match-status ${row.status}`}>
+                {row.status === 'direct_match' ? 'Matched' : matchLabels[row.status]}
+              </span>
+            </div>
+            <p>{row.reason}</p>
+            {row.sources.length > 0 && (
+              <details className="match-evidence">
+                <summary>Portfolio evidence <span>{row.sources.length}</span></summary>
+                <ul>
+                  {row.sources.map(source => (
+                    <li key={source.id}>
+                      <strong>{source.title}</strong>
+                      <p>{source.excerpt}</p>
+                      {/^#[a-z0-9-]+$/.test(source.source_path) && (
+                        <a href={source.source_path} onClick={() => onSource(source.source_path)}>Open portfolio section ↗</a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AskKoushik() {
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState('ask');
   const [draft, setDraft] = useState('');
   const [turns, setTurns] = useState([]);
   const [pending, setPending] = useState(false);
   const launcher = useRef(null);
   const input = useRef(null);
+  const matchInput = useRef(null);
   const history = useRef(null);
   const inFlight = useRef(false);
   const nextId = useRef(0);
 
   useEffect(() => {
-    if (open) input.current?.focus();
-  }, [open]);
+    if (open) (view === 'ask' ? input : matchInput).current?.focus();
+  }, [open, view]);
 
   useEffect(() => {
     const log = history.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [turns, pending, open]);
+  }, [turns, pending, open, view]);
 
   function close() {
     setOpen(false);
@@ -112,14 +234,14 @@ export default function AskKoushik() {
     const id = nextId.current++;
     const offline = { status: 'offline', faq };
     setDraft('');
-    setTurns(previous => [...previous.slice(-5), { id, question: text, result: endpoint ? null : offline }]);
-    if (!endpoint) return;
+    setTurns(previous => [...previous.slice(-5), { id, question: text, result: apiBase === null ? offline : null }]);
+    if (apiBase === null) return;
 
     inFlight.current = true;
     setPending(true);
     let result = offline;
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(`${apiBase}/api/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: text }),
@@ -137,26 +259,31 @@ export default function AskKoushik() {
 
   return (
     <div className="ask-widget">
-      {open && (
-        <section
-          id="ask-panel"
-          className="ask-panel"
-          role="dialog"
-          aria-labelledby="ask-title"
-          onKeyDown={event => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              close();
-            }
-          }}
-        >
-          <header className="ask-header">
-            <div>
-              <h2 id="ask-title">Ask Koushik</h2>
-              <p>Explore my work, skills, and experience.</p>
-            </div>
-            <button type="button" className="ask-close" aria-label="Close Ask Koushik" onClick={close}>×</button>
-          </header>
+      <section
+        id="ask-panel"
+        hidden={!open}
+        className="ask-panel"
+        role="dialog"
+        aria-labelledby="ask-title"
+        onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            close();
+          }
+        }}
+      >
+        <header className="ask-header">
+          <div>
+            <h2 id="ask-title">Ask Koushik</h2>
+            <p>Explore my work, skills, and experience.</p>
+          </div>
+          <button type="button" className="ask-close" aria-label="Close Ask Koushik" onClick={close}>×</button>
+        </header>
+        <div className="ask-view-picker" role="group" aria-label="Choose a portfolio tool">
+          <button type="button" aria-pressed={view === 'ask'} onClick={() => setView('ask')}>Ask</button>
+          <button type="button" aria-pressed={view === 'match'} onClick={() => setView('match')}>Job Match</button>
+        </div>
+        <div className="ask-view" hidden={view !== 'ask'}>
           <div ref={history} className="ask-history" role="log" aria-label="Conversation" tabIndex={0}>
             {turns.map(({ id, question, result }) => (
               <div className="ask-turn" key={id}>
@@ -185,8 +312,11 @@ export default function AskKoushik() {
             />
             <button type="submit" disabled={pending || !draft.trim()}>Send</button>
           </form>
-        </section>
-      )}
+        </div>
+        <div className="ask-view" hidden={view !== 'match'}>
+          <JobMatch field={matchInput} onSource={followSource} />
+        </div>
+      </section>
       <button
         ref={launcher}
         type="button"

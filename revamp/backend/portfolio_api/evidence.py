@@ -17,13 +17,22 @@ class SeedEvidence(Evidence):
 
 
 def search_evidence(query: str, limit: int) -> list[Evidence]:
+    return search_alternatives([query], limit)
+
+
+def search_alternatives(terms: list[str], limit: int) -> list[Evidence]:
     with connect() as connection:
         rows = connection.execute("""
+            WITH queries AS (
+                SELECT plainto_tsquery('english', term) AS query
+                FROM unnest(%s::text[]) AS term
+            )
             SELECT id, title, source_path, excerpt
-            FROM evidence, plainto_tsquery('english', %s) AS query
-            WHERE search_document @@ query
-            ORDER BY ts_rank_cd(search_document, query) DESC, id
+            FROM evidence
+            JOIN queries ON search_document @@ query
+            GROUP BY id
+            ORDER BY max(ts_rank_cd(search_document, query)) DESC, id
             LIMIT %s
-        """, (query, limit)).fetchall()
+        """, (terms, limit)).fetchall()
 
     return [Evidence.model_validate(row) for row in rows]

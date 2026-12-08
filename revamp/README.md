@@ -87,3 +87,18 @@ Regular production builds show saved FAQs unless a public backend is explicitly
 configured via `VITE_ASK_API_URL`. A future public API needs an allowed frontend
 origin and request limits before that setting is enabled. Keep provider keys in
 the backend's environment.
+
+## Phase 4 — Test Job Match locally
+
+Start the API and React dev server as in Phase 3. Open **Ask Koushik → Job Match**,
+click **Use example**, then **Compare role**. With the Gemini key configured,
+expect documented React and Django matches and no documented Kubernetes match.
+
+Job Match extracts up to eight requirements, searches the same approved evidence
+database, and shows an assessment per requirement with links. Assessment can
+fall back to candidate excerpts if the model becomes unavailable after extracting
+requirements. The app does not persist submitted job descriptions. Gemini receives
+the description for extraction, then receives extracted requirements and relevant
+portfolio excerpts for the assessment. Use public job descriptions for testing.
+
+If the role comparison service is unavailable, the widget checks recognized skill names against the saved, bundled portfolio evidence. It labels these results **Saved keyword check**. Open **Portfolio evidence** beneath a skill to see the excerpts and source links.

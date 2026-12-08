@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from .ask import AskRequest, AskResult, answer_question
 from .database import connect, initialize_database
 from .evidence import Evidence, search_evidence
+from .match import MatchRequest, MatchResult, match_job
 
 
 @asynccontextmanager
@@ -61,5 +62,13 @@ def evidence(
 def ask(request: AskRequest):
     try:
         return answer_question(request.question)
+    except psycopg.OperationalError as error:
+        raise HTTPException(status_code=503, detail="Knowledge database unavailable.") from error
+
+
+@app.post("/api/match", response_model=MatchResult)
+def match(request: MatchRequest):
+    try:
+        return match_job(request.description)
     except psycopg.OperationalError as error:
         raise HTTPException(status_code=503, detail="Knowledge database unavailable.") from error

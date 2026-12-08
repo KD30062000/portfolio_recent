@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from typing import TypeVar
 from collections.abc import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -32,36 +33,30 @@ class GenerationError(Exception):
     pass
 
 
-def generate_with_gemini(question: str, evidence: list[Evidence]) -> ModelReply:
+Reply = TypeVar("Reply", bound=BaseModel)
+
+
+def generate_json(instructions: str, context: dict, schema: dict, reply_type: type[Reply]) -> Reply:
+    if os.environ.get("AI_PROVIDER", "gemini") != "gemini":
+        raise GenerationError("The configured AI provider is unavailable.")
+
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("AI_MODEL", "gemini-3.1-flash-lite").strip()
     if not key or not re.fullmatch(r"[a-zA-Z0-9._-]+", model):
         raise GenerationError("Gemini is not configured.")
 
-    context = {
-        "question": question,
-        "evidence": [
-            {"id": item.id, "title": item.title, "excerpt": item.excerpt}
-            for item in evidence
-        ],
-    }
     payload = {
-        "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
+        "systemInstruction": {"parts": [{"text": instructions}]},
         "contents": [{"role": "user", "parts": [{"text": json.dumps(context)}]}],
         "generationConfig": {
-            "maxOutputTokens": 768,
+            "maxOutputTokens": 2048,
             "responseMimeType": "application/json",
-            "responseJsonSchema": {
-                "type": "object",
-                "properties": {
-                    "answer": {"type": "string"},
-                    "source_ids": {"type": "array", "items": {"type": "string"}},
-                },
-                "required": ["answer", "source_ids"],
-                "additionalProperties": False,
-            },
+            "responseJsonSchema": schema,
         },
     }
+    if model == "gemini-3.1-flash-lite":
+        payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel": "MINIMAL"}
+
     request = Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         data=json.dumps(payload).encode(),
@@ -75,7 +70,7 @@ def generate_with_gemini(question: str, evidence: list[Evidence]) -> ModelReply:
             raise GenerationError("Gemini did not finish the answer.")
         parts = candidate["content"]["parts"]
         output = "".join(part.get("text", "") for part in parts if not part.get("thought"))
-        return ModelReply.model_validate_json(output)
+        return reply_type.model_validate_json(output)
     except HTTPError as error:
         error.close()
         raise GenerationError("Gemini could not process the request.") from None
@@ -87,3 +82,14 @@ def get_generator() -> Generator:
     if os.environ.get("AI_PROVIDER", "gemini") == "gemini":
         return generate_with_gemini
     raise GenerationError("The configured AI provider is unavailable.")
+
+
+def generate_with_gemini(question: str, evidence: list[Evidence]) -> ModelReply:
+    context = {
+        "question": question,
+        "evidence": [
+            {"id": item.id, "title": item.title, "excerpt": item.excerpt}
+            for item in evidence
+        ],
+    }
+    return generate_json(INSTRUCTIONS, context, ModelReply.model_json_schema(), ModelReply)
