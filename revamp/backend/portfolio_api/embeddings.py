@@ -24,6 +24,10 @@ def local_reranker() -> TextCrossEncoder:
     return TextCrossEncoder(RERANK_MODEL, threads=2, local_files_only=True)
 
 
+def prepare_embedding_model() -> TextEmbedding:
+    return TextEmbedding(MODEL_NAME, threads=2)
+
+
 def prepare_reranker() -> None:
     try:
         TextCrossEncoder(RERANK_MODEL, threads=2)
@@ -46,7 +50,7 @@ def vector_parameter(values) -> str:
 
 def embed_passages(passages: list[str]) -> list[str]:
     try:
-        model = TextEmbedding(MODEL_NAME, threads=2)
+        model = prepare_embedding_model()
         return [vector_parameter(vector) for vector in model.passage_embed(passages)]
     except Exception as error:
         raise EmbeddingUnavailable("Could not index evidence with the local encoder.") from error

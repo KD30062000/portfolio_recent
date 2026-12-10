@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .database import hosted_preview, reserve_model_call
 from .evidence import Evidence
 
 
@@ -79,6 +80,9 @@ def generate_json(instructions: str, context: dict, schema: dict, reply_type: ty
     }
     if model == "gemini-3.1-flash-lite":
         payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel": "MINIMAL"}
+
+    if hosted_preview() and not reserve_model_call():
+        raise GenerationError("Daily preview model allowance reached.", reason="rate_limited")
 
     request = Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",

@@ -40,3 +40,31 @@ def initialize_database():
                 ADD COLUMN IF NOT EXISTS embedding vector({DIMENSIONS}),
                 ADD COLUMN IF NOT EXISTS embedding_model TEXT
         """)
+
+        if hosted_preview():
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS preview_model_usage (
+                    day DATE PRIMARY KEY,
+                    calls INTEGER NOT NULL
+                )
+            """)
+
+
+def hosted_preview() -> bool:
+    return os.environ.get("PORTFOLIO_HOSTED") == "1"
+
+
+def reserve_model_call() -> bool:
+    limit = int(os.environ.get("PORTFOLIO_DAILY_MODEL_CALLS", "20"))
+    if limit < 1:
+        return False
+
+    with connect() as connection:
+        row = connection.execute("""
+            INSERT INTO preview_model_usage (day, calls)
+            VALUES ((CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date, 1)
+            ON CONFLICT (day) DO UPDATE SET calls = preview_model_usage.calls + 1
+            WHERE preview_model_usage.calls < %s
+            RETURNING calls
+        """, (limit,)).fetchone()
+    return row is not None
