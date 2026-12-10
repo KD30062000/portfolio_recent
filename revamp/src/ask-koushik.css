@@ -1,6 +1,7 @@
 .ask-widget {
   --ask-edge: max(16px, env(safe-area-inset-right));
-  --ask-bottom: max(16px, env(safe-area-inset-bottom));
+  /* Leave room for Netlify's badge below the chat. */
+  --ask-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   position: fixed;
   z-index: 5;
   right: var(--ask-edge);
